@@ -250,7 +250,7 @@ ApiCredentialTest::Result TestPolish(const ApiCredentialTest::Request &request)
 {
     const std::string provider = Value(request, "provider");
     const std::string token = AiAssistant::RequestToken(provider, Value(request, "token"));
-    const std::string endpoint = Value(request, "endpoint");
+    const std::string endpoint = VoiceInput::NormalizePolishEndpoint(Value(request, "endpoint"));
     if (provider == "jev")
         return {false, "Jev 只能从已有候选中挑选，不能用于语音润色。"};
     if (AiAssistant::ProviderUsesToken(provider) && !CloudTranslation::IsUsableSecret(token))

@@ -320,6 +320,19 @@ std::string DefaultPolishEndpoint(std::string_view provider)
     return "https://api.siliconflow.cn/v1/chat/completions";
 }
 
+std::string NormalizePolishEndpoint(std::string_view endpoint)
+{
+    const std::size_t scheme = endpoint.find("://");
+    if (scheme == std::string_view::npos)
+        return std::string(endpoint);
+    const std::size_t path = endpoint.find_first_of("/?#", scheme + 3);
+    if (path == std::string_view::npos)
+        return std::string(endpoint) + "/v1/chat/completions";
+    if (endpoint[path] == '/' && endpoint.find_first_not_of('/', path) == std::string_view::npos)
+        return std::string(endpoint.substr(0, path)) + "/v1/chat/completions";
+    return std::string(endpoint);
+}
+
 std::string DefaultPolishModel(std::string_view provider)
 {
     const std::string id = Lower(provider);

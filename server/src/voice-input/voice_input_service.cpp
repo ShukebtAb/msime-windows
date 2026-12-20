@@ -55,7 +55,7 @@ void ControlQueueCheckpoint(bool idle);
 namespace
 {
 constexpr unsigned kSampleRate = 16000;
-constexpr long kPolishTimeoutMs = 3000L;
+constexpr long kPolishTimeoutMs = 15000L;
 // DeepSeek thinking spends seconds reasoning before it answers; the user opted into that wait.
 constexpr long kPolishThinkingTimeoutMs = 30000L;
 metasequoia::voice::AudioCapture g_capture;
@@ -800,6 +800,10 @@ std::string Polish(const std::string &text, const VoiceInputConfig &config)
     if (!ShouldPolish(text, config))
         return text;
     const std::string polish_token = VoiceInput::ResolvePolishToken(config);
+    const auto fallback = [&text]() {
+        ShowVoiceNotice(L"文本润色失败，已上屏原始识别文本。");
+        return text;
+    };
     std::string payload;
     try
     {
@@ -807,16 +811,21 @@ std::string Polish(const std::string &text, const VoiceInputConfig &config)
     }
     catch (...)
     {
-        return text;
+        DIAG_LOGF(L"voice: polish request body failed, committing original asr text");
+        return fallback();
     }
     CURL *curl = curl_easy_init();
     if (!curl)
-        return text;
+    {
+        DIAG_LOGF(L"voice: polish curl init failed, committing original asr text");
+        return fallback();
+    }
     std::string response;
     curl_slist *headers = nullptr;
     headers = curl_slist_append(headers, "Content-Type: application/json");
     headers = curl_slist_append(headers, ("Authorization: Bearer " + polish_token).c_str());
-    curl_easy_setopt(curl, CURLOPT_URL, config.polish_endpoint.c_str());
+    const std::string endpoint = VoiceInput::NormalizePolishEndpoint(config.polish_endpoint);
+    curl_easy_setopt(curl, CURLOPT_URL, endpoint.c_str());
     NetworkProxy::ApplyToCurl(curl);
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payload.data());
@@ -825,18 +834,21 @@ std::string Polish(const std::string &text, const VoiceInputConfig &config)
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     // Polishing is optional: if it cannot finish promptly, abort the request and
     // let the caller commit the original ASR text returned below.
-    curl_easy_setopt(
-        curl, CURLOPT_TIMEOUT_MS,
-        VoiceInput::UsesDeepSeekThinking(config.polish_provider, config.polish_endpoint, config.polish_thinking)
-            ? kPolishThinkingTimeoutMs
-            : kPolishTimeoutMs);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS,
+                     VoiceInput::UsesDeepSeekThinking(config.polish_provider, endpoint, config.polish_thinking)
+                         ? kPolishThinkingTimeoutMs
+                         : kPolishTimeoutMs);
     const CURLcode result = curl_easy_perform(curl);
     long http_status = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_status);
     curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
     if (result != CURLE_OK || http_status < 200 || http_status >= 300)
-        return text;
+    {
+        DIAG_LOGF(L"voice: polish http failed (curl={}, http={}), committing original asr text",
+                  static_cast<long long>(result), http_status);
+        return fallback();
+    }
     try
     {
         return metasequoia::voice::parse_polished_text(response);
@@ -845,7 +857,7 @@ std::string Polish(const std::string &text, const VoiceInputConfig &config)
     {
         // 润色失败或整段都是思考（剥完为空）：回退原始 ASR 文本，原因进诊断日志。
         DIAG_LOGF(L"voice: polish failed ({}), committing original asr text", string_to_wstring(error.what()));
-        return text;
+        return fallback();
     }
 }
 

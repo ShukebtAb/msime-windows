@@ -76,6 +76,9 @@ const std::vector<std::string_view> &PolishProviders();
 std::string DefaultAsrEndpoint(std::string_view provider);
 std::string DefaultAsrModel(std::string_view provider);
 std::string DefaultPolishEndpoint(std::string_view provider);
+// A configured base URL without a path (e.g. "http://127.0.0.1:3425") gets the
+// conventional /v1/chat/completions path appended; any explicit path is kept.
+std::string NormalizePolishEndpoint(std::string_view endpoint);
 std::string DefaultPolishModel(std::string_view provider);
 std::string ResolveAsrModel(const VoiceInputConfig &config);
 std::string ResolvePolishModel(const VoiceInputConfig &config);

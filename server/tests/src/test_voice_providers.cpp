@@ -73,6 +73,17 @@ TEST_CASE(voice_providers_resolve_openai_compatible_defaults)
     REQUIRE_EQ(VoiceInput::DefaultPolishModel("openai"), "gpt-4o-mini");
 }
 
+TEST_CASE(voice_providers_normalize_polish_endpoint)
+{
+    REQUIRE_EQ(VoiceInput::NormalizePolishEndpoint("http://127.0.0.1:3425"),
+               "http://127.0.0.1:3425/v1/chat/completions");
+    REQUIRE_EQ(VoiceInput::NormalizePolishEndpoint("http://127.0.0.1:3425/"),
+               "http://127.0.0.1:3425/v1/chat/completions");
+    REQUIRE_EQ(VoiceInput::NormalizePolishEndpoint("https://api.deepseek.com/chat/completions"),
+               "https://api.deepseek.com/chat/completions");
+    REQUIRE_EQ(VoiceInput::NormalizePolishEndpoint(""), "");
+}
+
 // The new console issues one API Key sent as X-Api-Key; the legacy console needs App ID +
 // Access Token. Picking the wrong header set fails authentication, so the fallback for configs
 // written before doubao_auth_mode existed has to key off a *usable* App ID, not a placeholder.
