@@ -55,7 +55,7 @@ void ControlQueueCheckpoint(bool idle);
 namespace
 {
 constexpr unsigned kSampleRate = 16000;
-constexpr long kPolishTimeoutMs = 15000L;
+constexpr long kPolishTimeoutMs = 30000L;
 // DeepSeek thinking spends seconds reasoning before it answers; the user opted into that wait.
 constexpr long kPolishThinkingTimeoutMs = 30000L;
 metasequoia::voice::AudioCapture g_capture;
